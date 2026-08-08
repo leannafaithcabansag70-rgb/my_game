@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="tl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>Hamster Jump Game</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      touch-action: manipulation;
+    }
+
+    body {
+      background-color: #f7f7f7;
+      font-family: Arial, Helvetica, sans-serif;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      padding: 20px;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    #game-container {
+      width: 100%;
+      max-width: 800px;
+      height: 350px;
+      border-bottom: 4px solid #535353;
+      position: relative;
+      overflow: hidden;
+      background-color: #ffffff;
+      cursor: pointer;
+    }
+
+    #score {
+      position: absolute;
+      top: 15px;
+      right: 20px;
+      font-size: 22px;
+      font-weight: bold;
+      color: #535353;
+      z-index: 1;
+      font-family: 'Courier New', Courier, monospace;
+    }
+
+    #level-indicator {
+      position: absolute;
+      top: 15px;
+      left: 20px;
+      font-size: 18px;
+      font-weight: bold;
+      color: #d9534f;
+      z-index: 1;
+      font-family: 'Courier New', Courier, monospace;
+    }
+
+    #hamster {
+      width: 40px;
+      height: 40px;
+      position: absolute;
+      bottom: 0;
+      left: 50px;
+      font-size: 35px;
+      line-height: 40px;
+      text-align: center;
+    }
+
+    .cactus {
+      position: absolute;
+      bottom: 0;
+      right: -40px;
+      text-align: center;
+    }
+
+    .cactus.small {
+      font-size: 30px;
+      width: 30px;
+      height: 35px;
+      line-height: 35px;
+    }
+
+    .cactus.large {
+      font-size: 42px;
+      width: 38px;
+      height: 55px;
+      line-height: 55px;
+    }
+
+    /* GAME OVER OVERLAY */
+    #game-over-screen {
+      display: none; 
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background-color: #000000;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      padding: 10px;
+      z-index: 10;
+    }
+
+    .game-over-info {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      width: 100%;
+      z-index: 6;
+      margin-bottom: 6px;
+    }
+
+    #game-over-title {
+      font-size: 22px;
+      color: #ff4d4d;
+      margin: 0;
+      display: none;
+      font-family: 'Courier New', Courier, monospace;
+      font-weight: bold;
+    }
+
+    #final-score {
+      font-size: 15px;
+      font-weight: bold;
+      color: #ffffff;
+      margin: 0;
+      display: none;
+      font-family: 'Courier New', Courier, monospace;
+    }
+
+    #restart-btn {
+      padding: 6px 16px;
+      font-size: 13px;
+      font-weight: bold;
+      font-family: 'Courier New', Courier, monospace;
+      background-color: #4CAF50;
+      color: white;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      display: none;
+    }
+
+    /* VIDEO CONTAINER */
+    .video-container {
+      position: absolute;
+      width: 70%;
+      height: 70%;
+      top: 15%;
+      left: 15%;
+      z-index: 5;
+      transition: all 0.5s ease-in-out;
+      background-color: #000000;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    .video-container.shrunk {
+      position: relative;
+      top: auto;
+      left: auto;
+      width: 60%;
+      max-width: 320px;
+      height: 140px;
+      border-radius: 8px;
+      border: 2px solid #ff4d4d;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+      z-index: 1;
+    }
+
+    #game-over-video {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      background-color: #000;
+      pointer-events: none; /* PINAGBABAWALAN ANG PAG-CLICK O PAG-PAUSE SA VIDEO */
+    }
+
+    .fade-in {
+      animation: fadeInAnim 0.4s ease-in forwards;
+    }
+
+    @keyframes fadeInAnim {
+      from { opacity: 0; transform: translateY(-8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- GAME CONTAINER -->
+  <div id="game-container">
+    <div id="level-indicator">SPEED: 1.0x</div>
+    <div id="score">Score: 0</div>
+    <div id="hamster">🐹</div>
+    
+    <!-- GAME OVER SCREEN -->
+    <div id="game-over-screen">
+      
+      <!-- GAME OVER INFO -->
+      <div class="game-over-info">
+        <h1 id="game-over-title">GAME OVER</h1>
+        <p id="final-score">Score: 0</p>
+        <button id="restart-btn" onclick="resetGame()">Let's try again?</button>
+      </div>
+
+      <!-- VIDEO CONTAINER (WALANG CONTROLS ATTRIBUTE) -->
+      <div class="video-container" id="video-wrapper">
+        <video id="game-over-video" src="sana'y di nalang.mp4" playsinline></video>
+      </div>
+
+    </div>
+  </div>
+
+  <script>
+    const hamster = document.getElementById('hamster');
+    const container = document.getElementById('game-container');
+    const scoreDisplay = document.getElementById('score');
+    const levelDisplay = document.getElementById('level-indicator');
+    const gameOverScreen = document.getElementById('game-over-screen');
+    const videoWrapper = document.getElementById('video-wrapper');
+    const gameOverVideo = document.getElementById('game-over-video');
+    const gameOverTitle = document.getElementById('game-over-title');
+    const finalScore = document.getElementById('final-score');
+    const restartBtn = document.getElementById('restart-btn');
+
+    let isJumping = false;
+    let isGameOver = false;
+    let score = 0;
+    let position = 0;
+    let scoreInterval;
+    let cactusTimeout;
+    let gameSpeed = 10;
+    let hasShrunk = false;
+
+    container.addEventListener('click', jump);
+    document.addEventListener('keydown', function(event) {
+      if (event.code === 'Space') {
+        event.preventDefault();
+        jump();
+      }
+    });
+
+    function jump() {
+      if (isJumping || isGameOver) return;
+      isJumping = true;
+
+      let upInterval = setInterval(() => {
+        if (position >= 160) {
+          clearInterval(upInterval);
+          
+          let downInterval = setInterval(() => {
+            if (position <= 0) {
+              clearInterval(downInterval);
+              isJumping = false;
+              position = 0;
+            }
+            position -= 9;
+            hamster.style.bottom = position + 'px';
+          }, 18);
+
+        }
+        position += 16;
+        hamster.style.bottom = position + 'px';
+      }, 18);
+    }
+
+    function createCactus() {
+      if (isGameOver) return;
+
+      const cactus = document.createElement('div');
+      cactus.classList.add('cactus');
+      
+      const isLarge = Math.random() > 0.5;
+      if (isLarge) {
+        cactus.classList.add('large');
+        cactus.innerHTML = '🌵';
+      } else {
+        cactus.classList.add('small');
+        cactus.innerHTML = '🌵';
+      }
+
+      container.appendChild(cactus);
+
+      let cactusPosition = 800;
+      cactus.style.left = cactusPosition + 'px';
+
+      let moveTimer = setInterval(() => {
+        if (isGameOver) {
+          clearInterval(moveTimer);
+          return;
+        }
+
+        const cactusHeight = isLarge ? 50 : 32;
+        
+        if (cactusPosition > 30 && cactusPosition < 80 && position < cactusHeight) {
+          clearInterval(moveTimer);
+          endGame();
+          return;
+        }
+
+        if (cactusPosition < -50) {
+          clearInterval(moveTimer);
+          cactus.remove();
+        }
+
+        cactusPosition -= gameSpeed;
+        cactus.style.left = cactusPosition + 'px';
+      }, 20);
+
+      let minTime = Math.max(800, 2200 - (score * 4));
+      let randomTime = Math.random() * 1000 + minTime;
+      cactusTimeout = setTimeout(createCactus, randomTime);
+    }
+
+    function startScore() {
+      scoreInterval = setInterval(() => {
+        if (!isGameOver) {
+          score++;
+          scoreDisplay.innerText = 'Score: ' + score;
+
+          if (score % 100 === 0) {
+            gameSpeed += 1.2;
+            levelDisplay.innerText = `SPEED: ${(gameSpeed / 10).toFixed(1)}x`;
+          }
+        }
+      }, 100);
+    }
+
+    function endGame() {
+      isGameOver = true;
+      clearInterval(scoreInterval);
+      clearTimeout(cactusTimeout);
+
+      hasShrunk = false;
+
+      videoWrapper.classList.remove('shrunk');
+
+      gameOverTitle.style.display = 'none';
+      finalScore.style.display = 'none';
+      restartBtn.style.display = 'none';
+
+      gameOverTitle.classList.remove('fade-in');
+      finalScore.classList.remove('fade-in');
+      restartBtn.classList.remove('fade-in');
+
+      gameOverScreen.style.display = 'flex';
+
+      if (gameOverVideo) {
+        gameOverVideo.currentTime = 0;
+        gameOverVideo.play().catch(e => {
+          console.log("Video play error:", e);
+          shrinkAndShowMenu();
+        });
+      }
+    }
+
+    gameOverVideo.addEventListener('timeupdate', function() {
+      if (!hasShrunk && gameOverVideo.duration) {
+        let timeRemaining = gameOverVideo.duration - gameOverVideo.currentTime;
+        if (timeRemaining <= 4) { 
+          hasShrunk = true;
+          shrinkAndShowMenu();
+        }
+      }
+    });
+
+    gameOverVideo.addEventListener('ended', function() {
+      if (!hasShrunk) {
+        hasShrunk = true;
+        shrinkAndShowMenu();
+      }
+    });
+
+    function shrinkAndShowMenu() {
+      finalScore.innerText = 'Final Score: ' + score;
+
+      videoWrapper.classList.add('shrunk');
+
+      setTimeout(() => {
+        gameOverTitle.style.display = 'block';
+        gameOverTitle.classList.add('fade-in');
+
+        finalScore.style.display = 'block';
+        finalScore.classList.add('fade-in');
+
+        restartBtn.style.display = 'inline-block';
+        restartBtn.classList.add('fade-in');
+      }, 300);
+    }
+
+    function resetGame() {
+      isGameOver = false;
+      score = 0;
+      gameSpeed = 10;
+      position = 0;
+      hamster.style.bottom = '0px';
+      scoreDisplay.innerText = 'Score: 0';
+      levelDisplay.innerText = 'SPEED: 1.0x';
+      
+      if (gameOverVideo) {
+        gameOverVideo.pause();
+      }
+
+      gameOverScreen.style.display = 'none';
+
+      document.querySelectorAll('.cactus').forEach(c => c.remove());
+
+      startScore();
+      createCactus();
+    }
+
+    startScore();
+    createCactus();
+  </script>
+</body>
+</html>
